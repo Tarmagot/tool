@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>โมเดลฉลาม 3 มิติ</title>
-<meta name="claude:search" content="An interactive 3D shark built with Three.js that cruises a looping path around an underwater scene with light rays, shimmering caustics on the sand, rocks, swaying kelp and drifting particles. The body bends and banks into each turn and casts a shadow on the seabed. Each species has its own anatomy and swimming style: the great white's conical snout and crescent tail, the tiger shark's blunt head, bars and long upper tail lobe, and the whale shark's broad flat head, ridged spotted back and slow, large body. Switch between them, follow the shark with the camera or watch from a wide view, and change its speed.">
+<meta name="claude:search" content="An interactive 3D shark built with Three.js that cruises a looping path around an underwater scene with light rays, shimmering caustics on the sand, rocks, swaying kelp and drifting particles. The body bends and banks into each turn and casts a shadow on the seabed. Each species has its own anatomy and swimming style: the great white's conical snout and crescent tail, an orca (killer whale) with its black-and-white eye and saddle patches, tall dorsal fin, paddle flippers and horizontal flukes that beat up and down, and the whale shark's broad flat head, ridged spotted back and slow, large body. Switch between them, follow the shark with the camera or watch from a wide view, and change its speed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -73,13 +73,13 @@ const SPECIES = {
     mouth:{t:.1, back:.075, span:62, w:4}, nostril:{t:.035, deg:28},
     boundary:{b:.33, jag:1, soft:5}, wave:{a:.2, p:2.6, k:5.2, f:1},
     facts:[['ยาว','4–6 ม.'],['น้ำหนัก','ถึง 1,100 กก.'],['อาหาร','แมวน้ำ ปลา โลมา']]},
-  tiger: {label:'ฉลามเสือ', sci:'Galeocerdo cuvier', top:'#69624f', belly:'#eee8d6', pattern:'tiger', size:1.05, pace:1,
-    nose:.34, tailP:1.8, flat:.2, headW:.14, W:.37, H:.43, ridges:false,
-    dorsal:{t:.35, s:.82, shape:'falcate'}, d2:.24, pect:{t:.29, sx:.62, sy:.88, shape:'falcate', droop:.55}, caudal:'tigerTail', tailS:1.05,
-    eye:{t:.075, r:.042, y:.2}, gills:{t:.17, gap:.02, h:.5}, keel:.45, tips:.15,
-    mouth:{t:.055, back:.06, span:70, w:4}, nostril:{t:.022, deg:40},
-    boundary:{b:.36, jag:.3, soft:20}, wave:{a:.28, p:1.6, k:6, f:1.1},
-    facts:[['ยาว','3–5 ม.'],['น้ำหนัก','ถึง 900 กก.'],['อาหาร','กินแทบทุกอย่าง']]},
+  orca: {label:'วาฬเพชรฆาต', sci:'Orcinus orca', top:'#0d1013', belly:'#f3f3ef', pattern:'orca', size:1.35, pace:.95, mammal:true,
+    nose:.45, tailP:1.25, flat:.05, headW:.05, stock:.7, W:.44, H:.5, ridges:false, gloss:true,
+    dorsal:{t:.42, s:.8, shape:'orcaDorsal'}, d2:0, pect:{t:.27, sx:.62, sy:.62, shape:'paddle', droop:.75, under:'none'}, caudal:'flukes', tailS:1.35,
+    eye:{t:.13, r:.026, y:.1}, gills:null, keel:0, tips:0,
+    mouth:{t:.004, back:.1, span:74, w:3}, nostril:null,
+    boundary:{b:.4, jag:0, soft:4}, wave:{a:.17, p:2.2, k:4.2, f:.8},
+    facts:[['ประเภท','สัตว์เลี้ยงลูกด้วยนม (วงศ์โลมา)'],['ยาว','6–8 ม.'],['น้ำหนัก','ถึง 6 ตัน'],['อาหาร','ปลา แมวน้ำ แม้แต่ฉลาม']]},
   whale: {label:'ฉลามวาฬ', sci:'Rhincodon typus', top:'#2a4356', belly:'#e5eaed', pattern:'whale', size:1.9, pace:.6,
     nose:.32, tailP:1.5, flat:.5, headW:.18, W:.56, H:.44, ridges:true,
     dorsal:{t:.5, s:.78, shape:'broad'}, d2:.3, pect:{t:.3, sx:.84, sy:.8, shape:'broad', droop:.35}, caudal:'whaleTail', tailS:1.1,
@@ -197,7 +197,8 @@ const sstep = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a)
 const prof = t => Math.pow(t, S.nose) * Math.pow(1 - t, S.tailP) / profMax;
 const cyOf = t => .06 * Math.sin(Math.PI * t) - .04 * Math.pow(1 - t, 5);
 const dims = t => { const f = prof(t);
-  return {w:S.W * f * (1 + S.headW * Math.pow(1 - t, 4)) + .015, h:S.H * f * (1 - S.flat * Math.pow(1 - t, 3)) + .015, cy:cyOf(t)}; };
+  const st = (S.stock || 0) * Math.pow(t, 4);
+  return {w:S.W * f * (1 + S.headW * Math.pow(1 - t, 4)) * (1 - st * .45) + .015, h:S.H * f * (1 - S.flat * Math.pow(1 - t, 3)) * (1 + st) + .015, cy:cyOf(t)}; };
 // texture v for a body angle (0 = top, PI = belly), matching the body's uv
 const vOf = a => 1 - a / (Math.PI * 2);
 
@@ -207,7 +208,7 @@ function skinTextures(s) {
     const B = s.boundary;
     g.fillStyle = s.top; g.fillRect(0, 0, W, H);
     // counter-shading: v≈0.5 is the underside; each species has its own edge
-    for (let x = 0; x < W; x++) {
+    if (s.pattern !== 'orca') for (let x = 0; x < W; x++) {
       const b = B.b + .03 * Math.sin(x * .012) + B.jag * (.016 * Math.sin(x * .031 + Math.sin(x * .011) * 2) + .008 * Math.sin(x * .074 + 1) + .004 * Math.sin(x * .17)) + (x < 140 ? .03 * (1 - x / 140) : 0);
       const y0 = b * H - B.soft, len = (1 - 2 * b) * H + 2 * B.soft, e = B.soft / len;
       const gr = g.createLinearGradient(0, y0, 0, y0 + len);
@@ -217,13 +218,22 @@ function skinTextures(s) {
       gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, Math.min(ya, yb), W, 70); }
     const mirror = (fn) => { fn(false); fn(true); };       // the back wraps across v=0 and v=1
     const Y = (v, m) => (m ? 1 - v : v) * H;
-    if (s.pattern === 'tiger') {
-      // broken vertical bars, strongest toward the tail, and small dark spots on the head
-      for (let i = 0; i < 36; i++) { const x = 170 + i * 23 + Math.random() * 10, a = .2 + .4 * (x / W), len = .13 + Math.random() * .12;
-        mirror(m => { g.fillStyle = `rgba(30,25,16,${a})`;
-          for (let v = .005; v < len; v += .022) { g.beginPath(); g.ellipse(x + Math.sin(v * 40 + i) * 4, Y(v, m), 3 + Math.random() * 4, 7 + Math.random() * 5, .2, 0, 7); g.fill(); } }); }
-      g.fillStyle = 'rgba(30,25,16,.35)';
-      for (let i = 0; i < 90; i++) { const x = 30 + Math.random() * 150, v = Math.random() * .3; mirror(m => { g.beginPath(); g.arc(x, Y(v, m), 1.5 + Math.random() * 2, 0, 7); g.fill(); }); }
+    if (s.pattern === 'orca') {
+      // drawn on one flank (v 0 = back, 0.5 = belly) and mirrored onto the other
+      const smooth = (pts, m) => { g.beginPath(); g.moveTo(pts[0][0] * W, Y(pts[0][1], m));
+        for (let k = 1; k < pts.length - 1; k++) { const [x1, y1] = pts[k], [x2, y2] = pts[k + 1];
+          g.quadraticCurveTo(x1 * W, Y(y1, m), (x1 + x2) / 2 * W, Y((y1 + y2) / 2, m)); }
+        const e = pts[pts.length - 1]; g.lineTo(e[0] * W, Y(e[1], m)); };
+      // white chin, belly band pinched between the flippers, flank patch sweeping up behind the dorsal fin
+      const edge = [[0, .47], [.015, .36], [.08, .335], [.16, .35], [.25, .41], [.33, .43], [.42, .37], [.5, .29], [.57, .22], [.63, .21], [.7, .28], [.76, .39], [.84, .45], [.92, .47], [1, .48]];
+      mirror(m => { g.fillStyle = s.belly; smooth(edge, m); g.lineTo(W, Y(.5, m)); g.lineTo(0, Y(.5, m)); g.closePath(); g.fill(); });
+      // eye patch: a white oval above and behind the eye
+      mirror(m => { g.fillStyle = s.belly; g.beginPath(); g.ellipse(.19 * W, Y(.17, m), .055 * W, .028 * H, m ? .18 : -.18, 0, 7); g.fill(); });
+      // grey saddle patch behind the dorsal fin
+      const sad = g.createRadialGradient(.5 * W, 0, 4, .5 * W, 0, .07 * W); sad.addColorStop(0, 'rgba(150,158,165,.75)'); sad.addColorStop(1, 'rgba(150,158,165,0)');
+      g.save(); g.scale(1, .55); g.fillStyle = sad; g.fillRect(.4 * W, 0, .2 * W, .1 * W); g.translate(0, H / .55); g.fillRect(.4 * W, -.1 * W, .2 * W, .1 * W); g.restore();
+      const sad2 = g.createRadialGradient(.5 * W, H, 4, .5 * W, H, .07 * W); sad2.addColorStop(0, 'rgba(150,158,165,.75)'); sad2.addColorStop(1, 'rgba(150,158,165,0)');
+      g.save(); g.translate(0, H); g.scale(1, .55); g.translate(0, -H); g.fillStyle = sad2; g.fillRect(.4 * W, H - .1 * W, .2 * W, .1 * W); g.restore();
     }
     if (s.pattern === 'whale') {
       // checkerboard: pale stripes along the ridges, pale bars across, a spot in each cell
@@ -248,7 +258,7 @@ function skinTextures(s) {
       deg === 180 - s.mouth.span ? g.moveTo(x, y) : g.lineTo(x, y); }
     g.stroke();
     if (s.nostril) { g.fillStyle = '#1b2125'; for (const deg of [180 - s.nostril.deg, 180 + s.nostril.deg]) { g.beginPath(); g.ellipse(s.nostril.t * W, vOf(deg * Math.PI / 180) * H, 5, 2.5, 0, 0, 7); g.fill(); } }
-    noisePass(g, W, H, 12, (x, y) => 6 * Math.sin(x * .05 + Math.sin(y * .04) * 3) * Math.sin(y * .09));
+    noisePass(g, W, H, s.gloss ? 5 : 12, (x, y) => (s.gloss ? 2 : 6) * Math.sin(x * .05 + Math.sin(y * .04) * 3) * Math.sin(y * .09));
   }, true);
   const bump = canvasTex(W, H, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#a4a4a4'; g.lineWidth = 1.5; for (const [x, y, dx, dy] of marks) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); }
@@ -257,8 +267,6 @@ function skinTextures(s) {
   const fin = canvasTex(512, 256, (g) => { g.fillStyle = s.top; g.fillRect(0, 0, 256, 256); g.fillStyle = s.belly; g.fillRect(256, 0, 256, 256);
     if (s.pattern === 'whale') { g.fillStyle = 'rgba(232,240,244,.85)';
       for (let i = 0; i < 70; i++) { g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 0, 7); g.fill(); } }
-    if (s.pattern === 'tiger') { g.fillStyle = 'rgba(30,25,16,.3)';
-      for (let i = 0; i < 9; i++) { g.save(); g.translate(20 + i * 26, 128); g.rotate(.4); g.fillRect(-3, -110, 6, 220); g.restore(); } }
     const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
     noisePass(g, 512, 256, 10); }, true);
   map.anisotropy = bump.anisotropy = 8;
@@ -290,7 +298,9 @@ const FINS = {
   falcate: [[.42, 0], [.08, .55, -.38, .8], [-.14, .36, -.3, 0]],
   broad:   [[.5, 0], [.14, .5, -.28, .72], [-.2, .3, -.42, 0]],
   lunate:  [[.12, .07], [-.12, .45, -.6, .95], [-.38, .4, -.22, .02], [-.36, -.3, -.56, -.82], [-.15, -.35, .12, -.06]],
-  tigerTail: [[.12, .07], [-.25, .42, -.95, .88], [-.98, .8, -.84, .68], [-.42, .36, -.22, .03], [-.28, -.2, -.38, -.46], [-.1, -.26, .12, -.06]],
+  orcaDorsal: [[.34, 0], [.15, .7, .0, 1.28], [-.04, .62, -.32, 0]],
+  paddle:  [[.26, 0], [.36, .55, .02, .74], [-.2, .62, -.2, 0]],
+  flukes:  [[.1, .05], [-.04, .36, -.4, .64], [-.3, .3, -.24, 0], [-.3, -.3, -.4, -.64], [-.04, -.36, .1, -.05]],
   whaleTail: [[.12, .08], [-.1, .5, -.62, 1.05], [-.42, .45, -.25, .02], [-.38, -.32, -.56, -.8], [-.15, -.38, .12, -.07]]
 };
 const finShape = kind => { const d = FINS[kind], s = new THREE.Shape(); s.moveTo(...d[0]);
@@ -305,7 +315,7 @@ function build(key) {
   shark = new THREE.Group(); shark.rotation.y = -Math.PI / 2; shark.scale.setScalar(S.size); anchors = []; mats = [];
   const wire = document.getElementById('wire').getAttribute('aria-pressed') === 'true';
   const tx = skinTextures(S);
-  const skin = new THREE.MeshPhysicalMaterial({map:tx.map, bumpMap:tx.bump, bumpScale:.04, roughness:.5, clearcoat:.35, clearcoatRoughness:.45, wireframe:wire});
+  const skin = new THREE.MeshPhysicalMaterial({map:tx.map, bumpMap:tx.bump, bumpScale:S.gloss ? .008 : .04, roughness:S.gloss ? .32 : .5, clearcoat:S.gloss ? .7 : .35, clearcoatRoughness:S.gloss ? .25 : .45, wireframe:wire});
   const finMat = new THREE.MeshPhysicalMaterial({map:tx.fin, vertexColors:true, roughness:.55, clearcoat:.3, clearcoatRoughness:.5, side:THREE.DoubleSide, wireframe:wire});
   const dark = new THREE.MeshPhysicalMaterial({color:0x07090b, roughness:.15, clearcoat:1, wireframe:wire});
   const slit = new THREE.MeshStandardMaterial({color:0x1d2327, roughness:.9, wireframe:wire});
@@ -329,23 +339,25 @@ function build(key) {
   const fin = (kind, root, T, under, tip) => new THREE.Mesh(finGeo(finShape(kind), root, T, under, tip), finMat);
   const D = S.dorsal, P = S.pect;
   let d = dims(D.t), m = fin(D.shape, [.03, 0], .09, 'none', S.tips * .3); m.scale.setScalar(D.s); m.position.y = d.cy + d.h - .07; anchor(D.t).add(m);
-  d = dims(.8); m = fin(D.shape, [.03, 0], .07, 'none', 0); m.scale.setScalar(S.d2); m.position.y = d.cy + d.h - .02; anchor(.8).add(m);
-  d = dims(.82); m = fin(D.shape, [.03, 0], .07, 'none', 0); m.scale.set(S.d2 * .9, -S.d2 * .9, S.d2); m.position.y = d.cy - d.h * .8 + .02; anchor(.82).add(m);
+  if (S.d2) { d = dims(.8); m = fin(D.shape, [.03, 0], .07, 'none', 0); m.scale.setScalar(S.d2); m.position.y = d.cy + d.h - .02; anchor(.8).add(m);
+  d = dims(.82); m = fin(D.shape, [.03, 0], .07, 'none', 0); m.scale.set(S.d2 * .9, -S.d2 * .9, S.d2); m.position.y = d.cy - d.h * .8 + .02; anchor(.82).add(m); }
   for (const side of [1, -1]) {
-    const under = side > 0 ? 'pos' : 'neg';
+    const under = P.under || (side > 0 ? 'pos' : 'neg');
     d = dims(P.t); m = fin(P.shape, [.03, 0], .08, under, S.tips); m.scale.set(P.sx, P.sy, 1); m.rotation.x = side * (Math.PI / 2 + P.droop);
     m.position.set(0, d.cy - d.h * .45, side * d.w * .72); anchor(P.t).add(m);
-    d = dims(.64); m = fin(P.shape, [.03, 0], .08, under, 0); m.scale.setScalar(.34); m.rotation.x = side * (Math.PI / 2 + .7);
-    m.position.set(0, d.cy - d.h * .6, side * d.w * .6); anchor(.64).add(m);
+    if (!S.mammal) { d = dims(.64); m = fin(P.shape, [.03, 0], .08, under, 0); m.scale.setScalar(.34); m.rotation.x = side * (Math.PI / 2 + .7);
+    m.position.set(0, d.cy - d.h * .6, side * d.w * .6); anchor(.64).add(m); }
     d = dims(S.eye.t); const eye = new THREE.Mesh(new THREE.SphereGeometry(S.eye.r, 18, 14), dark);
     eye.position.set(0, d.cy + d.h * S.eye.y, side * d.w * .93); anchor(S.eye.t).add(eye);
-    for (let k = 0; k < 5; k++) { const t = S.gills.t + k * S.gills.gap; d = dims(t);
+    if (S.gills) for (let k = 0; k < 5; k++) { const t = S.gills.t + k * S.gills.gap; d = dims(t);
       const g = new THREE.Mesh(new THREE.CapsuleGeometry(.006, d.h * S.gills.h, 3, 6), slit);
       g.position.set(0, d.cy - d.h * .05, side * d.w * .975); g.rotation.z = .14; anchor(t).add(g); }
     if (S.keel) { d = dims(.93); const kl = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), skin);
       kl.scale.set(.2, .018 * S.keel, d.w * .55); kl.position.set(0, d.cy, side * d.w * .55); anchor(.93).add(kl); }
   }
-  const tailA = anchor(.985); m = fin(S.caudal, [.08, 0], .07, 'none', S.tips * .3); m.scale.setScalar(S.tailS); tailA.add(m); tailA.userData.tail = true;
+  const tailA = anchor(.985); m = fin(S.caudal, [.08, 0], .07, S.mammal ? 'pos' : 'none', S.tips * .3); m.scale.setScalar(S.tailS);
+  if (S.mammal) m.rotation.x = Math.PI / 2;   // flukes lie flat
+  tailA.add(m); tailA.userData.tail = true;
 
   shark.traverse(o => { if (o.isMesh) o.castShadow = true; });
   mover.add(shark);
@@ -354,17 +366,20 @@ function build(key) {
   document.getElementById('facts').innerHTML = S.facts.map(([k, v]) => `<li><b>${k}</b> ${v}</li>`).join('');
 }
 
-// swimming: a travelling wave (stiff-bodied or flexible by species) plus a C-bend into the turn
+// swimming: a travelling wave (side to side for sharks, up and down for the orca) plus a C-bend into the turn
 let amp = 1, bend = 0;
-const off = (t, ph) => amp * (.025 + S.wave.a * Math.pow(t, S.wave.p)) * Math.sin(S.wave.k * t - ph) - bend * (t - .42) * (t - .42);
+const wave = (t, ph) => amp * (.025 + S.wave.a * Math.pow(t, S.wave.p)) * Math.sin(S.wave.k * t - ph);
+const turnZ = t => -bend * (t - .42) * (t - .42);
 function deform(ph) {
-  const p = bodyGeo.attributes.position.array;
-  for (let i = 0; i <= N; i++) { const z = off(i / N, ph);
-    for (let j = 0; j <= M; j++) { const k = (i * (M + 1) + j) * 3 + 2; p[k] = base[k] + z; } }
+  const p = bodyGeo.attributes.position.array, vert = S.mammal;
+  for (let i = 0; i <= N; i++) { const t = i / N, w = wave(t, ph), z = turnZ(t) + (vert ? 0 : w), y = vert ? w : 0;
+    for (let j = 0; j <= M; j++) { const k = (i * (M + 1) + j) * 3; p[k + 1] = base[k + 1] + y; p[k + 2] = base[k + 2] + z; } }
   bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals();
-  for (const a of anchors) { const t = a.userData.t, e = .002, slope = (off(t + e, ph) - off(t - e, ph)) / (2 * e);
-    a.position.set(L * (.5 - t), 0, off(t, ph));
-    a.rotation.y = Math.atan2(slope, L) + (a.userData.tail ? 1.3 * S.wave.a * amp * Math.sin(S.wave.k - ph - .6) : 0); }
+  for (const a of anchors) { const t = a.userData.t, e = .002;
+    const ws = (wave(t + e, ph) - wave(t - e, ph)) / (2 * e), ts = (turnZ(t + e) - turnZ(t - e)) / (2 * e);
+    const flick = a.userData.tail ? 1.3 * S.wave.a * amp * Math.sin(S.wave.k - ph - .6) : 0;
+    if (vert) { a.position.set(L * (.5 - t), wave(t, ph), turnZ(t)); a.rotation.set(0, Math.atan2(ts, L), Math.atan2(-ws, L) - flick); }
+    else { a.position.set(L * (.5 - t), 0, turnZ(t) + wave(t, ph)); a.rotation.set(0, Math.atan2(ws + ts, L) + flick, 0); } }
 }
 // UI
 const spEl = document.getElementById('species');
