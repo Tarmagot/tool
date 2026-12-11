@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>โมเดลฉลาม 3 มิติ</title>
-<meta name="claude:search" content="An interactive 3D shark model built with Three.js that swims in place in a deep-blue underwater scene with drifting particles and a sandy seabed. Drag to orbit, scroll or pinch to zoom, and switch between a great white, a tiger shark and a whale shark. Controls pause the swimming, change its speed, spin the camera or show the wireframe mesh.">
+<meta name="claude:search" content="An interactive 3D shark built with Three.js that cruises a looping path around an underwater scene with light rays, shimmering caustics on the sand, rocks, swaying kelp and drifting particles. The body bends and banks into each turn and casts a shadow on the seabed. Switch between a great white, a tiger shark and a whale shark, follow the shark with the camera or watch from a wide view, and change its speed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, deep-water documentary; the shark is the whole page.
    IDEA: an aquarium viewing window with a specimen label on the glass.
-   PICTURE: a procedurally modelled shark swimming in place, full screen, orbitable.
+   PICTURE: a procedurally modelled shark cruising a loop through a lit reef scene, orbitable.
    COLOUR and TYPE: abyss blue #04263a to #0b5a7a, sand, white-ink labels; IBM Plex Sans Thai.
    LAYOUT: canvas fills the window; label card top-left, control bar bottom, stacked on phones. */
 :root{color-scheme:dark;--ink:#eaf6fb;--dim:#9cc3d3;--glass:rgba(4,30,46,.62);--line:rgba(160,215,235,.22);--acc:#ffd36b}
@@ -24,7 +24,7 @@ h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1;font-weight:700;text-
 .sci{margin:2px 0 8px;color:var(--dim);font-style:italic;font-size:14px}
 .facts{margin:0;padding:0;list-style:none;font-size:14px;color:var(--dim)}
 .facts b{color:var(--ink);font-weight:600}
-.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;width:min(820px,calc(100% - 32px));padding:10px;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;width:min(980px,calc(100% - 32px));padding:10px;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
 .seg{display:flex;gap:4px;padding:3px;border-radius:11px;background:rgba(0,0,0,.25)}
 button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:0;border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.08)}
@@ -56,9 +56,9 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 <div class="hint">ลากเพื่อหมุน · เลื่อนเพื่อซูม</div>
 <div class="bar">
   <div class="seg" role="group" aria-label="เลือกสายพันธุ์" id="species"></div>
-  <button id="swim" aria-pressed="true">ว่ายน้ำ</button>
-  <label class="sp">ความเร็ว <input id="speed" type="range" min="0.2" max="2.5" step="0.1" value="1"></label>
-  <button id="spin" aria-pressed="false">หมุนกล้อง</button>
+  <button id="roam" aria-pressed="true">ว่ายวนรอบฉาก</button>
+  <button id="follow" aria-pressed="true">กล้องติดตาม</button>
+  <label class="sp">ความเร็ว <input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
   <button id="wire" aria-pressed="false">โครงตาข่าย</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -66,166 +66,243 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 <script>
 {
 const SPECIES = {
-  white: {label:'ฉลามขาว', sci:'Carcharodon carcharias', top:'#5f6f7a', belly:'#f2f1ec', pattern:'none', W:.42, H:.5, dorsal:1, tail:1,
+  white: {label:'ฉลามขาว', sci:'Carcharodon carcharias', top:'#56656f', belly:'#f1f0ea', pattern:'scars', nose:.62, flat:0, W:.42, H:.5, dorsal:1, tail:1, mouthT:.16, tips:.75, keel:true,
     facts:[['ยาว','4–6 ม.'],['น้ำหนัก','ถึง 1,100 กก.'],['อาหาร','แมวน้ำ ปลา โลมา']]},
-  tiger: {label:'ฉลามเสือ', sci:'Galeocerdo cuvier', top:'#6e6550', belly:'#ebe6d6', pattern:'stripes', W:.38, H:.46, dorsal:.85, tail:1.1,
+  tiger: {label:'ฉลามเสือ', sci:'Galeocerdo cuvier', top:'#6b6450', belly:'#ebe6d6', pattern:'stripes', nose:.5, flat:.1, W:.38, H:.45, dorsal:.85, tail:1.1, mouthT:.12, tips:.2, keel:false,
     facts:[['ยาว','3–5 ม.'],['น้ำหนัก','ถึง 900 กก.'],['อาหาร','กินแทบทุกอย่าง']]},
-  whale: {label:'ฉลามวาฬ', sci:'Rhincodon typus', top:'#2f4a5e', belly:'#e6ecef', pattern:'spots', W:.5, H:.46, dorsal:.8, tail:1.15,
+  whale: {label:'ฉลามวาฬ', sci:'Rhincodon typus', top:'#2c475a', belly:'#e4eaee', pattern:'spots', nose:.42, flat:.45, W:.52, H:.46, dorsal:.8, tail:1.15, mouthT:.035, tips:0, keel:true,
     facts:[['ยาว','12–18 ม.'],['น้ำหนัก','ถึง 20 ตัน'],['อาหาร','แพลงก์ตอน (กรองกิน)']]}
 };
 const L = 4, N = 140, M = 48;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x0a4a66, 0.06);
+scene.fog = new THREE.FogExp2(0x0b4d69, 0.042);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-camera.position.set(3.2, 1.4, 5.2);
 const controls = new THREE.OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.minDistance = 2.5; controls.maxDistance = 16;
-controls.target.set(0, 0.1, 0); controls.autoRotateSpeed = 1.2;
+controls.enableDamping = true; controls.minDistance = 2.5; controls.maxDistance = 30;
 
-scene.add(new THREE.HemisphereLight(0x9fe3ff, 0x1a3a40, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 8, 3); scene.add(sun);
-const rim = new THREE.DirectionalLight(0x5fc8ff, 0.6); rim.position.set(-4, 1, -3); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0x9fe3ff, 0x24403f, 0.85));
+const sun = new THREE.DirectionalLight(0xfff6e6, 1.9); sun.position.set(6, 16, 4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-17, right:17, top:17, bottom:-17, near:1, far:45});
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun);
+const rim = new THREE.DirectionalLight(0x5fc8ff, 0.55); rim.position.set(-4, 1, -3); scene.add(rim);
 
-// seabed with gentle dunes
-const sandGeo = new THREE.PlaneGeometry(80, 80, 120, 120);
+// ---- procedural textures ----
+function canvasTex(w, h, draw, srgb) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); if (srgb) t.encoding = THREE.sRGBEncoding; return t;
+}
+function noisePass(g, w, h, amt, fn) { const d = g.getImageData(0, 0, w, h), a = d.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, n = (Math.random() - .5) * amt + (fn ? fn(x, y) : 0);
+    a[i] += n; a[i + 1] += n; a[i + 2] += n; }
+  g.putImageData(d, 0, 0); }
+// tileable Worley edges: the bright web of light that waves focus on the seabed
+const caustic = canvasTex(256, 256, (g, w, h) => {
+  const pts = Array.from({length:22}, () => [Math.random() * w, Math.random() * h]);
+  const d = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let d1 = 1e9, d2 = 1e9;
+    for (const [px, py] of pts) for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const dd = Math.hypot(x - px - ox * w, y - py - oy * h); if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd; }
+    const v = 255 * Math.pow(Math.max(0, 1 - (d2 - d1) / 9), 2.2), i = (y * w + x) * 4;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); });
+caustic.wrapS = caustic.wrapT = THREE.RepeatWrapping;
+const sandTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#9d8f6c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '90,80,60' : '220,210,180'},.08)`;
+    g.beginPath(); g.arc(rnd() * w, rnd() * h, 6 + rnd() * 30, 0, 7); g.fill(); }
+  noisePass(g, w, h, 34); }, true);
+sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(16, 16);
+
+// ---- seabed, caustics, surface, light rays ----
+const sandGeo = new THREE.PlaneGeometry(90, 90, 140, 140);
 sandGeo.rotateX(-Math.PI / 2);
 { const p = sandGeo.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, Math.sin(x * .6) * .12 + Math.cos(z * .45 + x * .2) * .18); }
+    p.setY(i, Math.sin(x * .6) * .1 + Math.cos(z * .45 + x * .2) * .16 + Math.sin(x * .13 + z * .09) * .5); }
   sandGeo.computeVertexNormals(); }
-const sand = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({color:0x7d8a6e, roughness:1}));
-sand.position.y = -3.2; scene.add(sand);
+const SEA = -3.4;
+const sand = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({map:sandTex, roughness:1}));
+sand.position.y = SEA; sand.receiveShadow = true; scene.add(sand);
+const causMats = [10, 7].map((r, k) => { const t = caustic.clone(); t.needsUpdate = true; t.repeat.set(r, r);
+  const m = new THREE.MeshBasicMaterial({map:t, color:k ? 0x7fd6e8 : 0x9fe9f5, transparent:true, opacity:.15, blending:THREE.AdditiveBlending, depthWrite:false});
+  const mesh = new THREE.Mesh(sandGeo, m); mesh.position.y = SEA + .02 + k * .01; scene.add(mesh); return t; });
+const surfTex = caustic.clone(); surfTex.needsUpdate = true; surfTex.repeat.set(5, 5);
+const surface = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshBasicMaterial({map:surfTex, color:0xa8ecff, transparent:true, opacity:.5, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+surface.rotation.x = Math.PI / 2; surface.position.y = 11; scene.add(surface);
+const rayTex = canvasTex(64, 256, (g, w, h) => { const d = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = 255 * Math.exp(-(((x - 32) / 13) ** 2)) * Math.pow(1 - y / h, 1.6); }
+  g.putImageData(d, 0, 0); });
+const rays = Array.from({length:9}, (_, i) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5 + rnd() * 3, 22), new THREE.MeshBasicMaterial({map:rayTex, color:0xcff4ff, transparent:true, opacity:.1, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  const a = rnd() * 6.28, r = 2 + rnd() * 14; m.position.set(Math.cos(a) * r, 1.5, Math.sin(a) * r);
+  m.rotation.z = .12; m.userData.ph = rnd() * 6; scene.add(m); return m; });
 
-// drifting particles (plankton / bubbles)
-const PC = 900, pPos = new Float32Array(PC * 3);
-for (let i = 0; i < PC; i++) { pPos[i*3] = (Math.random()-.5)*30; pPos[i*3+1] = Math.random()*10-3; pPos[i*3+2] = (Math.random()-.5)*30; }
+// rocks: noise-displaced icosahedra
+const rockMat = new THREE.MeshStandardMaterial({color:0x4f4d47, roughness:.95});
+for (let i = 0; i < 26; i++) {
+  const g = new THREE.SphereGeometry(1, 28, 18), p = g.attributes.position, s1 = rnd() * 9, s2 = rnd() * 9;
+  for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+    const f = 1 + .22 * Math.sin(3 * x + s1 + 1.7 * y) * Math.cos(2.3 * z + s2) + .08 * Math.sin(7 * x + s2) * Math.sin(6 * z + s1);
+    p.setXYZ(k, x * f, y * f, z * f); }
+  g.computeVertexNormals();
+  const far = i > 13, r = far ? 13 + rnd() * 14 : 3 + rnd() * 10, a = rnd() * 6.28, sc = far ? 1.2 + rnd() * 2.2 : .35 + rnd() * .9;
+  const m = new THREE.Mesh(g, rockMat); m.scale.set(sc * (1 + rnd() * .6), sc * .6, sc * (1 + rnd() * .4));
+  m.position.set(Math.cos(a) * r, SEA + sc * .12, Math.sin(a) * r); m.rotation.y = rnd() * 6;
+  m.castShadow = m.receiveShadow = true; scene.add(m); }
+// kelp: ribbons whose tips sway in the swell
+const kelpMat = new THREE.MeshStandardMaterial({color:0x56662a, roughness:.8, side:THREE.DoubleSide});
+const kelp = Array.from({length:34}, () => { const H = 3 + rnd() * 4.5, g = new THREE.PlaneGeometry(.3 + rnd() * .2, H, 1, 20);
+  g.translate(0, H / 2, 0); const m = new THREE.Mesh(g, kelpMat), a = rnd() * 6.28, r = 13 + rnd() * 9;
+  m.position.set(Math.cos(a) * r, SEA, Math.sin(a) * r); m.rotation.y = rnd() * 3;
+  m.userData = {H, ph:rnd() * 6, base:Float32Array.from(g.attributes.position.array)}; scene.add(m); return m; });
+// drifting particles
+const PC = 1400, pPos = new Float32Array(PC * 3);
+for (let i = 0; i < PC; i++) { pPos[i*3] = (rnd() - .5) * 50; pPos[i*3+1] = rnd() * 14 + SEA; pPos[i*3+2] = (rnd() - .5) * 50; }
 const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({color:0xcff4ff, size:.04, transparent:true, opacity:.55, depthWrite:false}));
-scene.add(particles);
+scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({color:0xd8f6ff, size:.04, transparent:true, opacity:.55, depthWrite:false})));
+
+// cruising path: a closed, uneven loop through the middle of the scene
+const path = new THREE.CatmullRomCurve3(Array.from({length:10}, (_, k) => {
+  const a = k / 10 * Math.PI * 2 + (rnd() - .5) * .3, r = 6 + rnd() * 4;
+  return new THREE.Vector3(Math.cos(a) * r, -1.4 + rnd() * 2.6, Math.sin(a) * r); }), true, 'centripetal');
+const pathLen = path.getLength();
 
 // ---- shark ----
-const prof = t => { const f = Math.pow(t, .5) * Math.pow(1 - t, 1.4) / 0.5107; return f; };
-const cyOf = t => .07 * Math.sin(Math.PI * t) - .03 * Math.pow(1 - t, 6);
-let S, shark, body, bodyGeo, base, anchors = [], mats = [], amp = 1;
+let S, mover = new THREE.Group(), shark, bodyGeo, base, anchors = [], mats = [], profMax = 1;
+scene.add(mover);
+const prof = t => Math.pow(t, S.nose) * Math.pow(1 - t, 1.45) / profMax;
+const cyOf = t => .06 * Math.sin(Math.PI * t) - .04 * Math.pow(1 - t, 5);
+const dims = t => { const f = prof(t); return {w:S.W * f + .015, h:S.H * f * (1 - S.flat * Math.pow(1 - t, 3)) + .015, cy:cyOf(t)}; };
 
-function makeTexture(s) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
-  const g = cv.getContext('2d');
-  g.fillStyle = s.top; g.fillRect(0, 0, 1024, 512);
-  // counter-shading: belly occupies the middle band (v≈0.5 is the underside)
-  for (let x = 0; x < 1024; x++) {
-    const b = .30 + .025 * Math.sin(x * .012) + .012 * Math.sin(x * .031) + (x < 140 ? .03 * (1 - x / 140) : 0);
-    const grad = g.createLinearGradient(0, b * 512 - 10, 0, b * 512 + 10);
-    grad.addColorStop(0, s.top); grad.addColorStop(1, s.belly);
-    g.fillStyle = grad; g.fillRect(x, b * 512 - 10, 1, 20);
-    g.fillStyle = s.belly; g.fillRect(x, b * 512 + 10, 1, (1 - 2 * b) * 512 - 20);
-    const g2 = g.createLinearGradient(0, (1 - b) * 512 - 10, 0, (1 - b) * 512 + 10);
-    g2.addColorStop(0, s.belly); g2.addColorStop(1, s.top);
-    g.fillStyle = g2; g.fillRect(x, (1 - b) * 512 - 10, 1, 20);
-  }
-  if (s.pattern === 'stripes') {
-    g.fillStyle = 'rgba(30,26,18,.45)';
-    for (let i = 0; i < 26; i++) { const x = 220 + i * 30 + Math.random() * 8, w = 6 + Math.random() * 6;
-      [[0, 120], [392, 120]].forEach(([y0, h]) => { g.beginPath(); g.ellipse(x, y0 + (y0 ? h : 0), w, h, 0, 0, Math.PI * 2); g.fill(); }); }
-  }
-  if (s.pattern === 'spots') {
-    g.fillStyle = 'rgba(235,242,245,.85)';
-    for (let i = 0; i < 520; i++) { const x = Math.random() * 1000 + 12, yy = Math.random();
-      const v = yy < .5 ? yy * .55 : 1 - (1 - yy) * .55; // keep spots on the back and flanks
-      g.beginPath(); g.arc(x, v * 512, 3 + Math.random() * 4.5, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = 'rgba(235,242,245,.35)'; g.lineWidth = 2;
-    for (let y of [60, 110, 402, 452]) { g.beginPath(); g.moveTo(120, y); g.lineTo(1000, y); g.stroke(); }
-  }
-  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-  return tex;
+function skinTextures(s) {
+  const marks = [];
+  const map = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = s.top; g.fillRect(0, 0, w, h);
+    // counter-shading: v≈0.5 is the underside; the line wanders and softens
+    for (let x = 0; x < w; x++) { const b = .31 + .03 * Math.sin(x * .012) + .012 * Math.sin(x * .031) + (x < 140 ? .03 * (1 - x / 140) : 0);
+      const gr = g.createLinearGradient(0, b * h - 14, 0, (1 - b) * h + 14);
+      gr.addColorStop(0, s.top); gr.addColorStop(14 / ((1 - 2 * b) * h + 28), s.belly); gr.addColorStop(1 - 14 / ((1 - 2 * b) * h + 28), s.belly); gr.addColorStop(1, s.top);
+      g.fillStyle = gr; g.fillRect(x, b * h - 14, 1, (1 - 2 * b) * h + 28); }
+    // darker back ridge
+    for (const [y0, y1] of [[0, 60], [h, h - 60]]) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), w, 60); }
+    if (s.pattern === 'stripes') { g.fillStyle = 'rgba(28,24,16,.42)';
+      for (let i = 0; i < 28; i++) { const x = 200 + i * 28 + Math.random() * 8, ww = 5 + Math.random() * 6, hh = 90 + Math.random() * 50;
+        g.beginPath(); g.ellipse(x, 0, ww, hh, .15, 0, 7); g.fill(); g.beginPath(); g.ellipse(x, h, ww, hh, -.15, 0, 7); g.fill(); } }
+    if (s.pattern === 'spots') { g.fillStyle = 'rgba(232,240,244,.82)';
+      for (let i = 0; i < 620; i++) { const x = Math.random() * 1000 + 12, yy = Math.random(), v = yy < .5 ? yy * .56 : 1 - (1 - yy) * .56;
+        g.beginPath(); g.arc(x, v * h, 2.5 + Math.random() * (x < 200 ? 2.5 : 4.5), 0, 7); g.fill(); }
+      g.strokeStyle = 'rgba(232,240,244,.3)'; g.lineWidth = 2;
+      for (const y of [55, 105, 407, 457]) { g.beginPath(); g.moveTo(140, y); g.lineTo(1000, y); g.stroke(); } }
+    if (s.pattern === 'scars') for (let i = 0; i < 30; i++) { const x = 60 + Math.random() * 760, y = Math.random() < .5 ? 20 + Math.random() * 120 : h - 20 - Math.random() * 120;
+      marks.push([x, y, (Math.random() - .5) * 40, (Math.random() - .5) * 18]); }
+    g.strokeStyle = 'rgba(215,222,222,.16)'; g.lineWidth = 1.2;
+    for (const [x, y, dx, dy] of marks) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); }
+    // fine mottling and grain
+    noisePass(g, w, h, 12, (x, y) => 7 * Math.sin(x * .05 + Math.sin(y * .04) * 3) * Math.sin(y * .09));
+  }, true);
+  const bump = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#a4a4a4'; g.lineWidth = 1.5; for (const [x, y, dx, dy] of marks) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); }
+    noisePass(g, w, h, 22); g.filter = 'blur(0.6px)'; g.drawImage(g.canvas, 0, 0); });
+  map.anisotropy = bump.anisotropy = 8;
+  return {map, bump};
 }
 
-function finShape(kind) {
-  const s = new THREE.Shape();
-  if (kind === 'caudal') {
-    s.moveTo(.12, .07); s.quadraticCurveTo(-.15, .45, -.62, .98); s.quadraticCurveTo(-.38, .42, -.2, .02);
-    s.quadraticCurveTo(-.32, -.25, -.48, -.62); s.quadraticCurveTo(-.12, -.32, .12, -.06); s.lineTo(.12, .07);
-  } else {
-    s.moveTo(.42, 0); s.quadraticCurveTo(.16, .55, -.22, .82); s.quadraticCurveTo(-.14, .36, -.36, 0); s.lineTo(.42, 0);
-  }
-  const g = new THREE.ExtrudeGeometry(s, {depth:.05, bevelEnabled:true, bevelThickness:.018, bevelSize:.018, bevelSegments:3, curveSegments:24});
-  g.translate(0, 0, -.025);
-  return g;
+// a fin with real thickness: thick at the root, tapering to a thin edge
+function finGeo(shape, root, T, under, tipDark) {
+  const sg = new THREE.ShapeGeometry(shape, 18), sp = sg.attributes.position, n = sp.count, si = sg.index.array;
+  let maxD = 0; for (let i = 0; i < n; i++) maxD = Math.max(maxD, Math.hypot(sp.getX(i) - root[0], sp.getY(i) - root[1]));
+  const top = new THREE.Color(S.top).convertSRGBToLinear(), bel = new THREE.Color(S.belly).convertSRGBToLinear(), dk = new THREE.Color(0x15191c).convertSRGBToLinear(), c = new THREE.Color();
+  const pos = [], col = [], idx = [];
+  for (let side = 0; side < 2; side++) for (let i = 0; i < n; i++) { const x = sp.getX(i), y = sp.getY(i), r = Math.hypot(x - root[0], y - root[1]) / maxD;
+    const th = T * Math.pow(Math.max(0, 1 - r), 1.3) + .004, z = side ? -th / 2 : th / 2;
+    pos.push(x, y, z);
+    const isUnder = (under === 'pos' && !side) || (under === 'neg' && side);
+    c.copy(isUnder ? bel : top).lerp(dk, tipDark * Math.max(0, Math.min(1, (r - .72) / .25))); col.push(c.r, c.g, c.b); }
+  for (let k = 0; k < si.length; k += 3) { idx.push(si[k], si[k + 1], si[k + 2]); idx.push(si[k] + n, si[k + 2] + n, si[k + 1] + n); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, n + i, j, j, n + i, n + j); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+const finShape = kind => { const s = new THREE.Shape();
+  if (kind === 'caudal') { s.moveTo(.12, .07); s.quadraticCurveTo(-.15, .45, -.62, .98); s.quadraticCurveTo(-.38, .42, -.2, .02);
+    s.quadraticCurveTo(-.32, -.25, -.48, -.62); s.quadraticCurveTo(-.12, -.32, .12, -.06); s.lineTo(.12, .07); }
+  else { s.moveTo(.42, 0); s.quadraticCurveTo(.16, .55, -.22, .82); s.quadraticCurveTo(-.14, .36, -.36, 0); s.lineTo(.42, 0); }
+  return s; };
 
 function anchor(t) { const a = new THREE.Group(); a.userData.t = t; shark.add(a); anchors.push(a); return a; }
 
 function build(key) {
-  S = SPECIES[key];
-  if (shark) { scene.remove(shark); shark.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }
-  shark = new THREE.Group(); anchors = []; mats = [];
+  S = SPECIES[key]; profMax = Math.pow(S.nose / (S.nose + 1.45), S.nose) * Math.pow(1.45 / (S.nose + 1.45), 1.45);
+  if (shark) { mover.remove(shark); shark.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => { ['map', 'bumpMap'].forEach(k => m[k] && m[k].dispose()); m.dispose(); }); }
+  shark = new THREE.Group(); shark.rotation.y = -Math.PI / 2; anchors = []; mats = [];
   const wire = document.getElementById('wire').getAttribute('aria-pressed') === 'true';
-  const skin = new THREE.MeshStandardMaterial({map:makeTexture(S), roughness:.55, metalness:.05, wireframe:wire});
-  const finMat = new THREE.MeshStandardMaterial({color:S.top, roughness:.6, wireframe:wire});
-  const dark = new THREE.MeshStandardMaterial({color:0x0b0f12, roughness:.3, wireframe:wire});
-  mats.push(skin, finMat, dark);
+  const tx = skinTextures(S);
+  const skin = new THREE.MeshPhysicalMaterial({map:tx.map, bumpMap:tx.bump, bumpScale:.04, roughness:.5, clearcoat:.35, clearcoatRoughness:.45, wireframe:wire});
+  const finMat = new THREE.MeshPhysicalMaterial({vertexColors:true, roughness:.55, clearcoat:.3, clearcoatRoughness:.5, side:THREE.DoubleSide, wireframe:wire});
+  const dark = new THREE.MeshPhysicalMaterial({color:0x07090b, roughness:.15, clearcoat:1, wireframe:wire});
+  const slit = new THREE.MeshStandardMaterial({color:0x1d2327, roughness:.9, wireframe:wire});
+  mats.push(skin, finMat, dark, slit);
 
-  // body: elliptical rings from nose (t=0) to tail stalk (t=1)
   const pos = [], uv = [], idx = [];
-  for (let i = 0; i <= N; i++) { const t = i / N, f = prof(t), w = S.W * f + .02, h = S.H * f + .02, cy = cyOf(t);
-    for (let j = 0; j <= M; j++) { const a = j / M * Math.PI * 2, c = Math.cos(a);
-      pos.push(L * (.5 - t), cy + h * c * (c < 0 ? .8 : 1), w * Math.sin(a)); uv.push(t, 1 - j / M); } }
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let i = 0; i <= N; i++) { const t = i / N, {w, h, cy} = dims(t);
+    for (let j = 0; j <= M; j++) { const a = j / M * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      pos.push(L * (.5 - t), cy + h * c * (c < 0 ? .78 : 1), w * s * (1 - .06 * c * c)); uv.push(t, 1 - j / M); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   bodyGeo = new THREE.BufferGeometry();
   bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bodyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  bodyGeo.setIndex(idx); bodyGeo.computeVertexNormals();
-  base = Float32Array.from(pos);
-  body = new THREE.Mesh(bodyGeo, skin); shark.add(body);
+  bodyGeo.setIndex(idx); bodyGeo.computeVertexNormals(); base = Float32Array.from(pos);
+  shark.add(new THREE.Mesh(bodyGeo, skin));
 
-  const at = t => ({w:S.W * prof(t) + .02, h:S.H * prof(t) + .02, cy:cyOf(t)});
-  const fin = (kind, mat) => new THREE.Mesh(finShape(kind), mat);
-  // dorsal fins
-  let d = at(.38), m = fin('d', finMat); m.scale.setScalar(.95 * S.dorsal); m.position.y = d.cy + d.h - .06; anchor(.38).add(m);
-  d = at(.8); m = fin('d', finMat); m.scale.setScalar(.24); m.position.y = d.cy + d.h - .02; anchor(.8).add(m);
-  d = at(.82); m = fin('d', finMat); m.scale.set(.22, -.22, .22); m.position.y = d.cy - d.h * .8 + .02; anchor(.82).add(m);
-  // pectoral and pelvic pairs
+  const fin = (kind, root, T, under, tip) => new THREE.Mesh(finGeo(finShape(kind), root, T, under, tip), finMat);
+  let d = dims(.38), m = fin('d', [.03, 0], .09, 'none', S.tips * .4); m.scale.setScalar(.95 * S.dorsal); m.position.y = d.cy + d.h - .07; anchor(.38).add(m);
+  d = dims(.8); m = fin('d', [.03, 0], .07, 'none', 0); m.scale.setScalar(.24); m.position.y = d.cy + d.h - .02; anchor(.8).add(m);
+  d = dims(.82); m = fin('d', [.03, 0], .07, 'none', 0); m.scale.set(.22, -.22, .22); m.position.y = d.cy - d.h * .8 + .02; anchor(.82).add(m);
   for (const side of [1, -1]) {
-    d = at(.3); m = fin('d', finMat); m.scale.set(.68, .72, 1); m.rotation.x = side * (Math.PI / 2 + .55);
-    m.position.set(0, d.cy - d.h * .45, side * d.w * .75); anchor(.3).add(m);
-    d = at(.64); m = fin('d', finMat); m.scale.setScalar(.36); m.rotation.x = side * (Math.PI / 2 + .7);
+    const under = side > 0 ? 'pos' : 'neg';
+    d = dims(.3); m = fin('d', [.03, 0], .08, under, S.tips); m.scale.set(.7, .74, 1); m.rotation.x = side * (Math.PI / 2 + .55);
+    m.position.set(0, d.cy - d.h * .45, side * d.w * .72); anchor(.3).add(m);
+    d = dims(.64); m = fin('d', [.03, 0], .08, under, 0); m.scale.setScalar(.36); m.rotation.x = side * (Math.PI / 2 + .7);
     m.position.set(0, d.cy - d.h * .6, side * d.w * .6); anchor(.64).add(m);
-    // eye
-    d = at(.11); const eye = new THREE.Mesh(new THREE.SphereGeometry(.038, 16, 12), dark);
-    eye.position.set(0, d.cy + d.h * .18, side * d.w * .93); anchor(.11).add(eye);
-    // five gill slits
-    for (let k = 0; k < 5; k++) { const t = .2 + k * .022; d = at(t);
-      const g = new THREE.Mesh(new THREE.BoxGeometry(.012, d.h * .7, .012), dark);
-      g.position.set(0, d.cy - d.h * .05, side * d.w * .985); g.rotation.z = .12; anchor(t).add(g); }
+    d = dims(.11); const eye = new THREE.Mesh(new THREE.SphereGeometry(S.flat > .3 ? .026 : .036, 18, 14), dark);
+    eye.position.set(0, d.cy + d.h * .16, side * d.w * .92); anchor(.11).add(eye);
+    for (let k = 0; k < 5; k++) { const t = .2 + k * .023; d = dims(t);
+      const g = new THREE.Mesh(new THREE.CapsuleGeometry(.006, d.h * .62, 3, 6), slit);
+      g.position.set(0, d.cy - d.h * .05, side * d.w * .975); g.rotation.z = .14; anchor(t).add(g); }
+    if (S.keel) { d = dims(.93); const kl = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), skin);
+      kl.scale.set(.2, .018, d.w * .55); kl.position.set(0, d.cy, side * d.w * .55); anchor(.93).add(kl); }
   }
-  // mouth: a dark arc under the snout
-  d = at(.17); const mouth = new THREE.Mesh(new THREE.TorusGeometry(d.w * .75, .012, 6, 30, Math.PI * .7), dark);
-  mouth.rotation.set(Math.PI / 2, 0, -Math.PI * .35); mouth.position.set(-d.w * .2, d.cy - d.h * .62, 0); anchor(.17).add(mouth);
-  // caudal fin
-  const tailA = anchor(.985); m = fin('caudal', finMat); m.scale.setScalar(.95 * S.tail); tailA.add(m); tailA.userData.tail = true;
+  d = dims(S.mouthT); const mouth = new THREE.Mesh(new THREE.TorusGeometry(d.w * .75, .011, 6, 30, Math.PI * .7), slit);
+  mouth.rotation.set(Math.PI / 2, 0, -Math.PI * .35); mouth.position.set(-d.w * .2, d.cy - d.h * (S.flat > .3 ? .2 : .62), 0); anchor(S.mouthT).add(mouth);
+  const tailA = anchor(.985); m = fin('caudal', [.08, 0], .07, 'none', S.tips * .3); m.scale.setScalar(.95 * S.tail); tailA.add(m); tailA.userData.tail = true;
 
-  scene.add(shark);
+  shark.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  mover.add(shark);
   document.getElementById('name').textContent = S.label;
   document.getElementById('sci').textContent = S.sci;
   document.getElementById('facts').innerHTML = S.facts.map(([k, v]) => `<li><b>${k}</b> ${v}</li>`).join('');
 }
 
-// swimming: a travelling wave whose amplitude grows toward the tail
-const off = (t, ph) => amp * (.04 + .26 * t * t) * Math.sin(5.2 * t - ph);
+// swimming: a travelling wave toward the tail plus a C-bend into the turn
+let amp = .9, bend = 0;
+const off = (t, ph) => amp * (.04 + .24 * t * t) * Math.sin(5.2 * t - ph) - bend * (t - .42) * (t - .42);
 function deform(ph) {
   const p = bodyGeo.attributes.position.array;
   for (let i = 0; i <= N; i++) { const z = off(i / N, ph);
-    for (let j = 0; j <= M; j++) { const k = (i * (M + 1) + j) * 3; p[k + 2] = base[k + 2] + z; } }
+    for (let j = 0; j <= M; j++) { const k = (i * (M + 1) + j) * 3 + 2; p[k] = base[k] + z; } }
   bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals();
-  for (const a of anchors) { const t = a.userData.t, e = .002;
-    const slope = (off(t + e, ph) - off(t - e, ph)) / (2 * e);
+  for (const a of anchors) { const t = a.userData.t, e = .002, slope = (off(t + e, ph) - off(t - e, ph)) / (2 * e);
     a.position.set(L * (.5 - t), 0, off(t, ph));
-    a.rotation.y = Math.atan2(slope, L) + (a.userData.tail ? .35 * amp * Math.sin(5.2 - ph - .6) : 0); }
+    a.rotation.y = Math.atan2(slope, L) + (a.userData.tail ? .32 * amp * Math.sin(5.2 - ph - .6) : 0); }
 }
 
 // UI
@@ -235,29 +312,54 @@ spEl.addEventListener('click', e => { const b = e.target.closest('button'); if (
   spEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); build(b.dataset.k); });
 const toggle = (id, fn) => { const b = document.getElementById(id);
   b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); }); };
-let swimming = true, speed = 1;
-toggle('swim', on => swimming = on);
-toggle('spin', on => controls.autoRotate = on);
+let roam = true, follow = true, speed = 1, fly = null;
+const followDist = () => Math.min(14, Math.max(6, 2.3 / (Math.tan(Math.PI * 21 / 180) * camera.aspect)));
+const followGoal = () => { const tan = path.getTangentAt(u), p = mover.position;
+  return [new THREE.Vector3(p.x + tan.z * followDist() - tan.x * 2, p.y + 1.4, p.z - tan.x * followDist() - tan.z * 2), p.clone()]; };
+const wideGoal = () => [new THREE.Vector3(0, 6, camera.aspect < .8 ? 34 : 24), new THREE.Vector3(0, -1, 0)];
+const flyTo = goal => fly = {k:0, c0:camera.position.clone(), t0:controls.target.clone(), goal};
+toggle('roam', on => roam = on);
+toggle('follow', on => { follow = on; flyTo(on ? followGoal : wideGoal); });
 toggle('wire', on => mats.forEach(m => m.wireframe = on));
 document.getElementById('speed').addEventListener('input', e => speed = +e.target.value);
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reduce) { swimming = false; document.getElementById('swim').setAttribute('aria-pressed', 'false'); }
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { roam = false; document.getElementById('roam').setAttribute('aria-pressed', 'false'); }
 
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.position.setLength(Math.min(15, Math.max(5.9, 2.15 / (Math.tan(Math.PI * 21 / 180) * w / h)))); camera.updateProjectionMatrix(); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
+let u = 0, ph = 0, time = 0, last = performance.now();
+const prev = new THREE.Vector3(), look = new THREE.Vector3();
 build('white'); resize();
+mover.position.copy(path.getPointAt(0)); mover.lookAt(look.copy(mover.position).add(path.getTangentAt(0)));
+{ const [c, t] = followGoal(); camera.position.copy(c); controls.target.copy(t); }
 document.getElementById('load').remove();
-let ph = 0, time = 0, last = performance.now();
+
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (swimming) { ph += dt * 4.2 * speed; time += dt; amp += (1 - amp) * .05; } else amp += (.15 - amp) * .05;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; time += dt;
+  prev.copy(mover.position);
+  let turn = 0;
+  if (roam) { u = (u + dt * 1.5 * speed / pathLen) % 1;
+    const tan = path.getTangentAt(u), tan2 = path.getTangentAt((u + .004) % 1);
+    turn = (tan.z * tan2.x - tan.x * tan2.z) / (.004 * pathLen);
+    mover.position.copy(path.getPointAt(u)); mover.lookAt(look.copy(mover.position).add(tan)); }
+  bend += (Math.max(-.7, Math.min(.7, turn * 2.4)) - bend) * Math.min(1, dt * 3);
+  if (roam) mover.rotateZ(-bend * .5);
+  shark.position.y = roam ? 0 : Math.sin(time * .8) * .06;
+  ph += dt * (2.6 + 2.4 * speed);
   deform(ph);
-  shark.position.y = .1 + Math.sin(time * .8) * .08; shark.rotation.z = Math.sin(time * .6) * .03;
+  if (fly) { fly.k = Math.min(1, fly.k + dt / 1.4); const e = fly.k * fly.k * (3 - 2 * fly.k), [c, t] = fly.goal();
+    camera.position.lerpVectors(fly.c0, c, e); controls.target.lerpVectors(fly.t0, t, e); if (fly.k >= 1) fly = null; }
+  else if (follow) { const d = look.subVectors(mover.position, prev); camera.position.add(d); controls.target.add(d); }
+  causMats[0].offset.set(time * .018, time * .011); causMats[1].offset.set(-time * .013, time * .016);
+  surfTex.offset.set(time * .01, -time * .007);
+  for (const r of rays) { r.rotation.y = Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z);
+    r.material.opacity = .06 + .05 * Math.sin(time * .35 + r.userData.ph); }
+  for (const k of kelp) { const p = k.geometry.attributes.position.array, b = k.userData.base, H = k.userData.H;
+    for (let i = 0; i < p.length; i += 3) { const f = Math.pow(Math.max(0, b[i + 1] / H), 1.4);
+      p[i] = b[i] + Math.sin(time * .8 + k.userData.ph + b[i + 1] * .45) * .4 * f; p[i + 2] = b[i + 2] + Math.cos(time * .6 + k.userData.ph) * .25 * f; }
+    k.geometry.attributes.position.needsUpdate = true; }
   const p = pGeo.attributes.position.array;
-  for (let i = 0; i < PC; i++) { p[i*3+1] += dt * .08; p[i*3] -= dt * .25 * speed * (swimming ? 1 : .2);
-    if (p[i*3+1] > 7) p[i*3+1] = -3; if (p[i*3] < -15) p[i*3] = 15; }
+  for (let i = 0; i < PC; i++) { p[i*3+1] += dt * .06; p[i*3] += Math.sin(time * .3 + i) * dt * .05; if (p[i*3+1] > 10) p[i*3+1] = SEA; }
   pGeo.attributes.position.needsUpdate = true;
   controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(loop);
