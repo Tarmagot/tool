@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>วาฬเพชรฆาตบนเดสก์ท็อป</title>
+<meta name="claude:search" content="A desktop pet: a 3D orca (killer whale) that floats in a transparent, always-on-top window and swims in a small loop. Its speech bubble shows what Claude Code is doing on this computer, such as thinking, running a command, editing a file, waiting for you or finished, with a Windows notification when a task is done. Install it as an app from the Claude desktop app; a setup panel adds Claude Code hooks that report status.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay","notifications","menu-bar","full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly companion that speaks briefly and stays out of the way.
+   IDEA: a pet orca in a fishbowl-free corner of the desktop, with a comic speech bubble.
+   PICTURE: the 3D orca swimming a small loop; the bubble above it carries Claude's status.
+   COLOUR and TYPE: orca black and white, status accents (sea blue thinking, amber waiting, green done); IBM Plex Sans Thai.
+   LAYOUT: pet window 340×300, bubble top-centre, orca below; outside the app, a page that previews it and offers install. */
+:root{color-scheme:light dark;--ink:#10202a;--paper:#ffffff;--dim:#5a6b76;--think:#2a8bd8;--work:#0f7d9b;--wait:#e0a100;--done:#1f9d55}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font:15px/1.45 "IBM Plex Sans Thai",system-ui,sans-serif;color:var(--ink)}
+body.sea{background:radial-gradient(120% 90% at 50% 0%,#1b7fa3 0%,#0b4f6e 40%,#052b40 80%,#021824 100%);color:#eaf6fb}
+#stage{position:fixed;inset:0}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bubble{position:absolute;left:50%;top:10px;transform:translate(-50%,-6px) scale(.96);opacity:0;transition:opacity .25s,transform .25s;max-width:min(300px,calc(100% - 20px));width:max-content;
+  background:var(--paper);color:var(--ink);border-radius:16px;padding:9px 14px 10px;box-shadow:0 6px 18px rgba(0,0,0,.28);border:2px solid var(--think);pointer-events:auto}
+.bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;background:var(--paper);border:inherit;border-top:0;border-left:0;transform:translateX(-50%) rotate(45deg)}
+.bubble.working{border-color:var(--work)}.bubble.waiting{border-color:var(--wait)}.bubble.done{border-color:var(--done)}.bubble.setup{border-color:#6b7b86}
+.b-title{font-weight:700;font-size:15px;line-height:1.3}
+.b-detail{font-size:13px;color:var(--dim);overflow-wrap:anywhere;margin-top:1px}
+.b-detail:empty{display:none}
+.dots::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.b-act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.b-act:empty{display:none}
+button{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:10px;min-height:36px;padding:0 12px;cursor:pointer;background:#10202a;color:#fff}
+button.ghost{background:#e7eef2;color:#10202a}
+button:focus-visible{outline:2px solid var(--wait);outline-offset:2px}
+.panel{position:fixed;inset:0;display:none;background:#f6f9fb;color:var(--ink);padding:18px;overflow:auto;border-radius:14px}
+.panel.open{display:block}
+.panel h2{margin:0 0 6px;font-size:20px;line-height:1.2}
+.panel ol{padding-inline-start:20px;margin:8px 0}.panel li{margin:4px 0}
+.panel code{font-size:12.5px;background:#e7eef2;padding:1px 5px;border-radius:5px}
+.panel pre{overflow:auto;font-size:11.5px;background:#10202a;color:#d9ecf5;padding:10px;border-radius:10px;max-height:150px}
+.panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.panel .msg{margin-top:10px;font-size:14px;min-height:1.4em}
+.panel .note{font-size:13px;color:var(--dim)}
+/* page outside the app */
+.web{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:center;padding:clamp(20px,5vw,64px);overflow:auto}
+body.sea .web{display:grid}
+.web h1{margin:0 0 10px;font-size:clamp(28px,4.5vw,44px);line-height:1.05;text-wrap:balance}
+.web p{max-width:60ch;margin:0 0 12px;color:#cfe6f0}
+.web ul{margin:0 0 16px;padding-inline-start:20px;color:#cfe6f0}
+.web .cta button{min-height:44px;padding:0 18px;font-size:16px;background:#fff;color:#0b3a52}
+.web .cta .note{color:#9cc3d3;font-size:14px;margin-top:8px}
+.corner{position:relative;height:300px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(160,215,235,.25)}
+.corner .lab{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:13px;color:#9cc3d3}
+body.sea #stage{position:absolute}
+@media(max-width:760px){.web{grid-template-columns:minmax(0,1fr);align-content:start}.corner{order:-1}}
+@media(prefers-reduced-motion:reduce){.bubble{transition:none}.dots::after{animation:none;content:"..."}}
+</style>
+</head>
+<body>
+<div class="web" id="web">
+  <div>
+    <h1>วาฬเพชรฆาตที่บอกว่า Claude กำลังทำอะไร</h1>
+    <p>ติดตั้งเป็นแอป แล้ววาฬจะลอยอยู่มุมจอ Windows ตลอดเวลา พร้อมกล่องข้อความบอกสถานะของ Claude Code บนเครื่องนี้</p>
+    <ul>
+      <li>กำลังคิด, กำลังรันคำสั่ง, กำลังแก้ไฟล์ และงานอื่น ๆ ทันทีที่เริ่ม</li>
+      <li>รอคุณอยู่ เมื่อ Claude ขออนุญาตหรือรอคำตอบ</li>
+      <li>เสร็จแล้ว พร้อมการแจ้งเตือนของ Windows และวาฬกระโดดตีลังกา</li>
+    </ul>
+    <div class="cta" id="cta"></div>
+  </div>
+  <div class="corner" id="corner"><span class="lab">ตัวอย่างสถานะ (วนอัตโนมัติ)</span></div>
+</div>
+<div id="stage">
+  <div class="bubble" id="bubble" role="status" aria-live="polite">
+    <div class="b-title" id="bTitle"></div>
+    <div class="b-detail" id="bDetail"></div>
+    <div class="b-act" id="bAct"></div>
+  </div>
+</div>
+<div class="panel" id="panel" role="dialog" aria-labelledby="pTitle">
+  <h2 id="pTitle">เชื่อมกับ Claude Code</h2>
+  <p class="note">วาฬจะรู้สถานะจาก hooks ของ Claude Code บนเครื่องนี้ ซึ่งเขียนสถานะล่าสุดลงไฟล์เล็ก ๆ ให้วาฬอ่าน</p>
+  <ol id="pSteps"></ol>
+  <pre id="pSnippet"></pre>
+  <div class="row" id="pRow"></div>
+  <div class="msg" id="pMsg" role="status"></div>
+  <p class="note">ใช้ได้กับ Claude Code ที่รันบนเครื่องนี้ (ทั้ง CLI และแท็บ Code ในแอป Claude) และ session ที่เปิดหลังติดตั้ง ไม่รวมแชทใน claude.ai และ session บนคลาวด์</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const sstep = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// ---------- orca model (same build as the 3D sea page) ----------
+const S = {top:'#0d1013', belly:'#f3f3ef', nose:.45, tailP:1.25, flat:.05, headW:.05, stock:.7, W:.44, H:.5,
+  dorsal:{t:.42, s:.8}, pect:{t:.27, sx:.62, sy:.62, droop:.75}, tailS:1.35, eye:{t:.13, r:.026, y:.1},
+  mouth:{t:.004, back:.1, span:74, w:3}, wave:{a:.17, p:2.2, k:4.2}};
+const L = 4, N = 110, M = 40;
+const profMax = Math.pow(S.nose / (S.nose + S.tailP), S.nose) * Math.pow(S.tailP / (S.nose + S.tailP), S.tailP);
+const prof = t => Math.pow(t, S.nose) * Math.pow(1 - t, S.tailP) / profMax;
+const cyOf = t => .06 * Math.sin(Math.PI * t) - .04 * Math.pow(1 - t, 5);
+const dims = t => { const f = prof(t), st = S.stock * Math.pow(t, 4);
+  return {w:S.W * f * (1 + S.headW * Math.pow(1 - t, 4)) * (1 - st * .45) + .015, h:S.H * f * (1 - S.flat * Math.pow(1 - t, 3)) * (1 + st) + .015, cy:cyOf(t)}; };
+const vOf = a => 1 - a / (Math.PI * 2);
+function canvasTex(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t; }
+const skinTex = canvasTex(1024, 512, (g, W, H) => {
+  g.fillStyle = S.top; g.fillRect(0, 0, W, H);
+  const Y = (v, m) => (m ? 1 - v : v) * H;
+  const smooth = (pts, m) => { g.beginPath(); g.moveTo(pts[0][0] * W, Y(pts[0][1], m));
+    for (let k = 1; k < pts.length - 1; k++) { const [x1, y1] = pts[k], [x2, y2] = pts[k + 1]; g.quadraticCurveTo(x1 * W, Y(y1, m), (x1 + x2) / 2 * W, Y((y1 + y2) / 2, m)); }
+    const e = pts[pts.length - 1]; g.lineTo(e[0] * W, Y(e[1], m)); };
+  const edge = [[0, .47], [.015, .36], [.08, .335], [.16, .35], [.25, .41], [.33, .43], [.42, .37], [.5, .29], [.57, .22], [.63, .21], [.7, .28], [.76, .39], [.84, .45], [.92, .47], [1, .48]];
+  for (const m of [false, true]) {
+    g.fillStyle = S.belly; smooth(edge, m); g.lineTo(W, Y(.5, m)); g.lineTo(0, Y(.5, m)); g.closePath(); g.fill();
+    g.beginPath(); g.ellipse(.19 * W, Y(.17, m), .055 * W, .028 * H, m ? .18 : -.18, 0, 7); g.fill();
+    const cy = m ? H : 0, sad = g.createRadialGradient(.5 * W, cy, 4, .5 * W, cy, .07 * W);
+    sad.addColorStop(0, 'rgba(150,158,165,.75)'); sad.addColorStop(1, 'rgba(150,158,165,0)');
+    g.save(); g.translate(0, cy); g.scale(1, .55); g.fillStyle = sad; g.translate(0, -cy); g.fillRect(.4 * W, cy - .1 * W, .2 * W, .2 * W); g.restore(); }
+  g.strokeStyle = '#151a1e'; g.lineWidth = S.mouth.w; g.lineCap = 'round'; g.beginPath();
+  for (let deg = 180 - S.mouth.span; deg <= 180 + S.mouth.span; deg += 2) {
+    const k = 1 - Math.abs(deg - 180) / S.mouth.span, x = (S.mouth.t + S.mouth.back * (1 - k * k)) * W, y = vOf(deg * Math.PI / 180) * H;
+    deg === 180 - S.mouth.span ? g.moveTo(x, y) : g.lineTo(x, y); }
+  g.stroke(); });
+const finTex = canvasTex(512, 256, g => { g.fillStyle = S.top; g.fillRect(0, 0, 256, 256); g.fillStyle = S.belly; g.fillRect(256, 0, 256, 256); });
+function finGeo(shape, root, T, under) {
+  const sg = new THREE.ShapeGeometry(shape, 16), sp = sg.attributes.position, n = sp.count, si = sg.index.array;
+  sg.computeBoundingBox(); const bb = sg.boundingBox, bw = bb.max.x - bb.min.x, bh = bb.max.y - bb.min.y;
+  let maxD = 0; for (let i = 0; i < n; i++) maxD = Math.max(maxD, Math.hypot(sp.getX(i) - root[0], sp.getY(i) - root[1]));
+  const pos = [], uv = [], idx = [];
+  for (let side = 0; side < 2; side++) for (let i = 0; i < n; i++) { const x = sp.getX(i), y = sp.getY(i), r = Math.hypot(x - root[0], y - root[1]) / maxD;
+    const th = T * Math.pow(Math.max(0, 1 - r), 1.3) + .004; pos.push(x, y, side ? -th / 2 : th / 2);
+    const u = (x - bb.min.x) / bw * .5; uv.push(under && !side ? .5 + u : u, (y - bb.min.y) / bh); }
+  for (let k = 0; k < si.length; k += 3) { idx.push(si[k], si[k + 1], si[k + 2], si[k] + n, si[k + 2] + n, si[k + 1] + n); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, n + i, j, j, n + i, n + j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+const FINS = {dorsal:[[.34, 0], [.15, .7, .0, 1.28], [-.04, .62, -.32, 0]], paddle:[[.26, 0], [.36, .55, .02, .74], [-.2, .62, -.2, 0]],
+  flukes:[[.1, .05], [-.04, .36, -.4, .64], [-.3, .3, -.24, 0], [-.3, -.3, -.4, -.64], [-.04, -.36, .1, -.05]]};
+const shapeOf = k => { const d = FINS[k], s = new THREE.Shape(); s.moveTo(...d[0]); for (let i = 1; i < d.length; i++) s.quadraticCurveTo(...d[i]); s.lineTo(...d[0]); return s; };
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, premultipliedAlpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x000000, 0);
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+$('#stage').prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, .1, 60);
+camera.position.set(0, 1.5, 9); camera.lookAt(0, .75, 0);
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x3a4a52, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fd8ff, .7); rim.position.set(-4, 2, -4); scene.add(rim);
+
+const mover = new THREE.Group(), orca = new THREE.Group(); scene.add(mover); mover.add(orca);
+orca.rotation.y = -Math.PI / 2; orca.scale.setScalar(.7);
+const skin = new THREE.MeshPhysicalMaterial({map:skinTex, roughness:.32, clearcoat:.7, clearcoatRoughness:.25});
+const finMat = new THREE.MeshPhysicalMaterial({map:finTex, roughness:.4, clearcoat:.5, side:THREE.DoubleSide});
+const eyeMat = new THREE.MeshPhysicalMaterial({color:0x050607, roughness:.1, clearcoat:1});
+const pos = [], uv = [], idx = [];
+for (let i = 0; i <= N; i++) { const t = i / N, {w, h, cy} = dims(t);
+  for (let j = 0; j <= M; j++) { const a = j / M * Math.PI * 2, c = Math.cos(a);
+    pos.push(L * (.5 - t), cy + h * c * (c < 0 ? .78 : 1), w * Math.sin(a) * (1 - .06 * c * c)); uv.push(t, 1 - j / M); } }
+for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+const bodyGeo = new THREE.BufferGeometry();
+bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bodyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+bodyGeo.setIndex(idx); bodyGeo.computeVertexNormals(); const base = Float32Array.from(pos);
+orca.add(new THREE.Mesh(bodyGeo, skin));
+const anchors = [], anchor = t => { const a = new THREE.Group(); a.userData.t = t; orca.add(a); anchors.push(a); return a; };
+let d = dims(S.dorsal.t), m = new THREE.Mesh(finGeo(shapeOf('dorsal'), [.03, 0], .09, false), finMat);
+m.scale.setScalar(S.dorsal.s); m.position.y = d.cy + d.h - .07; anchor(S.dorsal.t).add(m);
+for (const side of [1, -1]) {
+  d = dims(S.pect.t); m = new THREE.Mesh(finGeo(shapeOf('paddle'), [.03, 0], .08, false), finMat);
+  m.scale.set(S.pect.sx, S.pect.sy, 1); m.rotation.x = side * (Math.PI / 2 + S.pect.droop); m.position.set(0, d.cy - d.h * .45, side * d.w * .72); anchor(S.pect.t).add(m);
+  d = dims(S.eye.t); const e = new THREE.Mesh(new THREE.SphereGeometry(S.eye.r, 16, 12), eyeMat); e.position.set(0, d.cy + d.h * S.eye.y, side * d.w * .93); anchor(S.eye.t).add(e); }
+const tailA = anchor(.985); m = new THREE.Mesh(finGeo(shapeOf('flukes'), [.08, 0], .07, true), finMat);
+m.scale.setScalar(S.tailS); m.rotation.x = Math.PI / 2; tailA.add(m); tailA.userData.tail = true;
+
+let amp = .8;
+const wave = (t, ph) => amp * (.025 + S.wave.a * Math.pow(t, S.wave.p)) * Math.sin(S.wave.k * t - ph);
+function deform(ph) {
+  const p = bodyGeo.attributes.position.array;
+  for (let i = 0; i <= N; i++) { const y = wave(i / N, ph); for (let j = 0; j <= M; j++) { const k = (i * (M + 1) + j) * 3 + 1; p[k] = base[k] + y; } }
+  bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals();
+  for (const a of anchors) { const t = a.userData.t, e = .002, ws = (wave(t + e, ph) - wave(t - e, ph)) / (2 * e);
+    a.position.set(L * (.5 - t), wave(t, ph), 0);
+    a.rotation.z = Math.atan2(-ws, L) - (a.userData.tail ? 1.3 * S.wave.a * amp * Math.sin(S.wave.k - ph - .6) : 0); }
+}
+
+// ---------- status: what the bubble says and how the orca moves ----------
+const MOVE = {idle:{w:.35, f:.8}, thinking:{w:.5, f:.9}, working:{w:1.05, f:1.5}, waiting:{w:.12, f:.6}, done:{w:.6, f:1.1}, setup:{w:.35, f:.8}};
+let state = 'idle', lastEventAt = 0, jumpAt = -10, hideAt = 0;
+const bubble = $('#bubble');
+function say(st, title, detail = '', actions = []) {
+  state = st; lastEventAt = Date.now();
+  $('#bTitle').textContent = title; $('#bTitle').classList.toggle('dots', st === 'thinking' || st === 'working');
+  $('#bDetail').textContent = detail;
+  const act = $('#bAct'); act.textContent = '';
+  for (const [label, fn, ghost] of actions) { const b = document.createElement('button'); b.textContent = label; if (ghost) b.className = 'ghost'; b.onclick = fn; act.append(b); }
+  bubble.className = 'bubble ' + st + (title ? ' show' : '');
+  if (st === 'done') { jumpAt = clock; hideAt = clock + 12; } else hideAt = 0;
+}
+const base1 = p => (p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function toolText(tool, detail) {
+  const f = base1(detail), map = {Bash:['กำลังรันคำสั่ง', clip(detail, 70)], Read:['กำลังอ่านไฟล์', f], Write:['กำลังเขียนไฟล์', f], Edit:['กำลังแก้ไฟล์', f],
+    MultiEdit:['กำลังแก้ไฟล์', f], NotebookEdit:['กำลังแก้โน้ตบุ๊ก', f], Grep:['กำลังค้นหาในโค้ด', clip(detail, 50)], Glob:['กำลังหาไฟล์', clip(detail, 50)],
+    WebFetch:['กำลังเปิดหน้าเว็บ', clip(detail, 60)], WebSearch:['กำลังค้นเว็บ', clip(detail, 60)], Task:['ส่งงานให้ผู้ช่วย', clip(detail, 60)],
+    Agent:['ส่งงานให้ผู้ช่วย', clip(detail, 60)], TodoWrite:['กำลังวางแผนงาน', '']};
+  if (map[tool]) return map[tool];
+  if (/^mcp__/.test(tool || '')) return ['กำลังใช้ ' + tool.split('__').slice(1).join(' · '), clip(detail, 60)];
+  return ['กำลังใช้ ' + (tool || 'เครื่องมือ'), clip(detail, 60)];
+}
+let notify = () => {};
+function applyEvent(ev, fresh) {
+  const proj = base1(ev.cwd), where = proj ? 'โปรเจกต์ ' + proj : '';
+  switch (ev.event) {
+    case 'UserPromptSubmit': say('thinking', 'กำลังคิด', where); break;
+    case 'PreToolUse': { const [t, dt] = toolText(ev.tool, ev.detail); say('working', t, dt || where); break; }
+    case 'PostToolUse': say('thinking', 'กำลังคิด', where); break;
+    case 'Notification': { const msg = String(ev.message || ''), perm = /permission/i.test(msg);
+      const tool = (msg.match(/use (\S+)/) || [])[1];
+      say('waiting', perm ? 'ขออนุญาตใช้ ' + (tool || 'เครื่องมือ') : 'รอคุณอยู่', where);
+      if (fresh) notify(perm ? `Claude ขออนุญาตใช้ ${tool || 'เครื่องมือ'}${proj ? ' · ' + proj : ''}` : `Claude รอคำตอบจากคุณ${proj ? ' · ' + proj : ''}`); break; }
+    case 'Stop': say('done', 'เสร็จแล้ว!', where); if (fresh) notify(`Claude ทำงานเสร็จแล้ว${proj ? ' · ' + proj : ''}`); break;
+  }
+}
+const DEMO = [['thinking', 'กำลังคิด', 'โปรเจกต์ my-app'], ['working', 'กำลังอ่านไฟล์', 'index.html'], ['working', 'กำลังรันคำสั่ง', 'npm test'],
+  ['waiting', 'ขออนุญาตใช้ Bash', 'โปรเจกต์ my-app'], ['done', 'เสร็จแล้ว!', 'โปรเจกต์ my-app']];
+let demoTimer = 0;
+function demo(loop) { clearTimeout(demoTimer); let i = 0;
+  const step = () => { if (i >= DEMO.length) { if (loop) { i = 0; say('idle', ''); demoTimer = setTimeout(step, 1800); } else say('idle', ''); return; }
+    say(...DEMO[i++]); demoTimer = setTimeout(step, state === 'done' ? 4200 : 2800); };
+  step(); }
+
+// ---------- animation ----------
+let clock = 0, last = performance.now(), theta = 0, omega = .35, ph = 0;
+const dirS = new THREE.Vector3(-1, 0, 0), prevP = new THREE.Vector3(), tmp = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; clock += dt;
+  const mv = MOVE[state] || MOVE.idle;
+  omega += (mv.w - omega) * Math.min(1, dt * 2); theta += omega * dt * .9; amp += (.55 + .45 * mv.w - amp) * Math.min(1, dt * 2);
+  const p = tmp.set(1.25 * Math.cos(theta), .12 * Math.sin(theta * 2), .55 * Math.sin(theta));
+  let roll = 0; const k = (clock - jumpAt) / 1.9;
+  if (k >= 0 && k < 1) { p.y += Math.sin(Math.PI * k) * 1.05; roll = Math.PI * 2 * sstep(.15, .85, k); }
+  if (state === 'waiting') p.y += Math.sin(clock * 3.2) * .07;
+  const v = prevP.clone().negate().add(p); prevP.copy(p);
+  if (v.lengthSq() > 1e-7) dirS.lerp(v.normalize(), Math.min(1, dt * 6)).normalize();
+  mover.position.copy(p); mover.lookAt(p.x + dirS.x, p.y + dirS.y, p.z + dirS.z); mover.rotateZ(roll);
+  ph += dt * (2 + 2.6 * mv.f); deform(ph);
+  if (hideAt && clock > hideAt) { hideAt = 0; say('idle', ''); }
+  if ((state === 'thinking' || state === 'working' || state === 'waiting') && lastEventAt && Date.now() - lastEventAt > 5 * 60e3) say('idle', '');
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+function resize() { const el = $('#stage'), w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe($('#stage'));
+// rough screen box of the orca, for click-through and dragging
+function orcaRect() { const r = $('#stage').getBoundingClientRect(), c = mover.position.clone().project(camera);
+  const e = mover.position.clone().add(new THREE.Vector3(1.6, 0, 0)).project(camera), rad = Math.abs(e.x - c.x) / 2 * r.width;
+  const cx = (c.x + 1) / 2 * r.width + r.left, cy = (1 - c.y) / 2 * r.height + r.top;
+  return {l:cx - rad, r:cx + rad, t:cy - rad * .7, b:cy + rad * .55}; }
+
+function drawIcon(px, bg) { const cv = document.createElement('canvas'); cv.width = cv.height = px; const g = cv.getContext('2d'), s = px / 256;
+  g.scale(s, s);
+  if (bg) { const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#1b7fa3'); gr.addColorStop(1, '#052b40'); g.fillStyle = gr;
+    g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill(); }
+  g.fillStyle = '#0d1013'; g.beginPath(); g.moveTo(26, 150); g.bezierCurveTo(40, 92, 150, 80, 206, 118); g.lineTo(240, 96); g.lineTo(232, 136); g.lineTo(246, 168);
+  g.lineTo(206, 146); g.bezierCurveTo(150, 186, 60, 196, 26, 150); g.fill();
+  g.beginPath(); g.moveTo(108, 96); g.lineTo(122, 34); g.lineTo(142, 92); g.fill();
+  g.fillStyle = '#f3f3ef'; g.beginPath(); g.moveTo(34, 156); g.bezierCurveTo(70, 186, 130, 182, 168, 156); g.bezierCurveTo(130, 168, 80, 166, 34, 156); g.fill();
+  g.beginPath(); g.ellipse(76, 124, 17, 8, -.25, 0, 7); g.fill();
+  return cv.toDataURL('image/png'); }
+
+// ---------- Claude Code hook setup (Windows) ----------
+const STATUS = '~/.claude/orca-status.json', SETTINGS = '~/.claude/settings.json', SCRIPT = '~/.claude/orca-hook.ps1';
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Notification', 'Stop'];
+const PS1 = [
+  '# Written by the orca desktop pet: saves the latest Claude Code hook event for the pet to read.',
+  "$ErrorActionPreference = 'SilentlyContinue'",
+  '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+  '$raw = [Console]::In.ReadToEnd()',
+  'try { $e = $raw | ConvertFrom-Json } catch { exit 0 }',
+  "$detail = ''",
+  "if ($e.tool_input) { foreach ($k in 'description','command','file_path','notebook_path','path','pattern','query','url','prompt') { if ($e.tool_input.$k) { $detail = [string]$e.tool_input.$k; break } } }",
+  'if ($detail.Length -gt 160) { $detail = $detail.Substring(0, 160) }',
+  '$out = [ordered]@{ event = $e.hook_event_name; tool = $e.tool_name; detail = $detail; message = $e.message; cwd = $e.cwd; session = $e.session_id }',
+  "$path = Join-Path $env:USERPROFILE '.claude\\orca-status.json'",
+  '[System.IO.File]::WriteAllText($path, ($out | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding $false))',
+  'exit 0', ''].join('\r\n');
+const hookCmd = home => `powershell -NoProfile -ExecutionPolicy Bypass -File "${home.replace(/\\/g, '/')}/.claude/orca-hook.ps1"`;
+const ours = h => /orca-hook\.ps1/.test(h && h.command || '');
+function withHooks(cfg, cmd) { const out = JSON.parse(JSON.stringify(cfg || {})); out.hooks = out.hooks || {};
+  for (const ev of EVENTS) { const list = out.hooks[ev] = (out.hooks[ev] || []).filter(g => !(g.hooks || []).some(ours));
+    list.push(Object.assign(ev === 'PreToolUse' ? {matcher:'*'} : {}, {hooks:[{type:'command', command:cmd, timeout:10}]})); }
+  return out; }
+function withoutHooks(cfg) { const out = JSON.parse(JSON.stringify(cfg || {}));
+  for (const ev of Object.keys(out.hooks || {})) { out.hooks[ev] = out.hooks[ev].filter(g => !(g.hooks || []).some(ours)); if (!out.hooks[ev].length) delete out.hooks[ev]; }
+  if (out.hooks && !Object.keys(out.hooks).length) delete out.hooks; return out; }
+const isInstalled = cfg => EVENTS.every(ev => (cfg?.hooks?.[ev] || []).some(g => (g.hooks || []).some(ours)));
+
+// ---------- running inside the installed app ----------
+async function petMode(D) {
+  D.app.dock.setIcon(drawIcon(256, true)).catch(() => {});
+  let perms = await D.permissions.state().catch(() => ({}));
+  const overlay = perms.overlay === 'granted';
+  const OPTS = overlay ? {frame:false, transparent:true, alwaysOnTop:true, resizable:false, hasShadow:false, dragHeight:0, width:340, height:300}
+                       : {width:380, height:360, resizable:true};
+  const r = await D.window.setOptions(OPTS).catch(e => ({error:e}));
+  if (r.reloading) return;
+  if (!overlay) document.body.style.background = 'linear-gradient(#1b7fa3,#052b40)';
+  try { const saved = JSON.parse(localStorage.getItem('orca-pos') || 'null');
+    if (overlay) { if (saved) await D.window.setBounds({x:saved.x, y:saved.y}); else await D.window.place({anchor:'bottom_right', margin:12}); } } catch (e) {}
+
+  const can = n => perms[n] === 'granted';
+  notify = body => { if (can('notifications')) D.notification.show({body}).catch(() => {}); };
+  let installed = false, watching = false;
+  const menuItems = () => [
+    {label:installed ? 'ตั้งค่าการเชื่อมต่อ Claude Code…' : 'เชื่อมกับ Claude Code…', click:openPanel},
+    {label:'ทดสอบสถานะ', click:() => demo(false)},
+    {label:'ย้ายไปมุมขวาล่าง', click:() => { localStorage.removeItem('orca-pos'); D.window.place({anchor:'bottom_right', margin:12}).catch(() => {}); }}];
+  const setTray = () => { if (can('menu-bar')) D.tray.set({icon:drawIcon(64, true), iconIsTemplate:false, toolTip:'วาฬเพชรฆาต: สถานะของ Claude Code', menu:menuItems()}).catch(() => {}); };
+  setTray();
+  renderer.domElement.addEventListener('contextmenu', e => { e.preventDefault(); D.Menu.popup(menuItems()).catch(() => {}); });
+
+  // click-through: only the orca and the bubble catch the mouse
+  let ignoring = null, panelOpen = false, dragging = null;
+  const setIgnore = v => { if (!overlay || v === ignoring) return; ignoring = v; D.window.setIgnoreMouseEvents(v, {forward:true}).catch(() => {}); };
+  const over = (x, y) => { const o = orcaRect(), b = bubble.classList.contains('show') ? bubble.getBoundingClientRect() : null;
+    return (x > o.l && x < o.r && y > o.t && y < o.b) || (b && x > b.left - 4 && x < b.right + 4 && y > b.top - 4 && y < b.bottom + 12); };
+  setIgnore(true);
+  addEventListener('mousemove', e => { if (!panelOpen && !dragging) setIgnore(!over(e.clientX, e.clientY)); });
+  renderer.domElement.addEventListener('pointerdown', async e => { if (e.button !== 0 || !overlay) return;
+    const b = await D.window.getBounds().catch(() => null); if (!b) return;
+    dragging = {sx:e.screenX, sy:e.screenY, x:b.x, y:b.y, nx:b.x, ny:b.y, pending:false}; renderer.domElement.setPointerCapture(e.pointerId); });
+  renderer.domElement.addEventListener('pointermove', e => { if (!dragging) return;
+    dragging.nx = dragging.x + e.screenX - dragging.sx; dragging.ny = dragging.y + e.screenY - dragging.sy;
+    if (!dragging.pending) { dragging.pending = true; requestAnimationFrame(() => { if (!dragging) return; dragging.pending = false; D.window.setBounds({x:dragging.nx, y:dragging.ny}).catch(() => {}); }); } });
+  renderer.domElement.addEventListener('pointerup', () => { if (!dragging) return;
+    try { localStorage.setItem('orca-pos', JSON.stringify({x:dragging.nx, y:dragging.ny})); } catch (e) {} dragging = null; });
+
+  async function readSettings() { if (!(await D.fs.exists(SETTINGS))) return {cfg:{}, existed:false};
+    const txt = await D.fs.readFile(SETTINGS, 'utf8'); return {cfg:txt.trim() ? JSON.parse(txt) : {}, existed:true, txt}; }
+  async function watch() { if (watching) return; watching = true; let lastM = 0, busy = false;
+    setInterval(async () => { if (busy) return; busy = true;
+      try { const st = await D.fs.stat(STATUS);
+        if (st.mtimeMs !== lastM) { const first = lastM === 0; lastM = st.mtimeMs;
+          const ev = JSON.parse((await D.fs.readFile(STATUS, 'utf8')).replace(/^﻿/, ''));
+          if (!first || Date.now() - st.mtimeMs < 30000) applyEvent(ev, !first); } } catch (e) {}
+      busy = false; }, 700); }
+
+  const panel = $('#panel'), msg = t => { $('#pMsg').textContent = t; };
+  async function openPanel() {
+    panelOpen = true; setIgnore(false); panel.classList.add('open');
+    if (overlay) await D.window.place({pin:'bottom_right', width:440, height:560}).catch(() => {});
+    msg(''); const row = $('#pRow'); row.textContent = '';
+    const btn = (label, fn, ghost) => { const b = document.createElement('button'); b.textContent = label; if (ghost) b.className = 'ghost'; b.onclick = fn; row.append(b); return b; };
+    btn('ปิด', closePanel, true);
+    try {
+      const plat = await D.os.platform();
+      if (plat !== 'win32') { $('#pSteps').innerHTML = '<li>การเชื่อมต่ออัตโนมัติรองรับเฉพาะ Windows</li>'; $('#pSnippet').textContent = ''; return; }
+      const home = await D.os.homedir(), cmd = hookCmd(home);
+      const {cfg, existed} = await readSettings();
+      installed = isInstalled(cfg);
+      $('#pSteps').innerHTML = '';
+      for (const s of [`เขียนสคริปต์ <code>~/.claude/orca-hook.ps1</code> (บันทึกสถานะล่าสุดเท่านั้น)`,
+        existed ? `สำรอง <code>settings.json</code> เดิมไว้เป็น <code>settings.json.orca-backup</code>` : `สร้าง <code>~/.claude/settings.json</code>`,
+        `เพิ่ม hooks ${EVENTS.length} รายการตามด้านล่าง (hooks อื่นของคุณยังอยู่ครบ)`]) { const li = document.createElement('li'); li.innerHTML = s; $('#pSteps').append(li); }
+      $('#pSnippet').textContent = JSON.stringify(withHooks({}, cmd).hooks, null, 2);
+      if (installed) msg('เชื่อมต่อแล้ว วาฬกำลังอ่านสถานะของ Claude Code');
+      btn(installed ? 'ติดตั้งใหม่' : 'ติดตั้ง', async () => {
+        try { await D.fs.mkdir('~/.claude', {recursive:true}); await D.fs.writeFile(SCRIPT, PS1, 'utf8');
+          const cur = await readSettings();
+          if (cur.existed) await D.fs.writeFile(SETTINGS + '.orca-backup', cur.txt, 'utf8');
+          await D.fs.writeFile(SETTINGS, JSON.stringify(withHooks(cur.cfg, cmd), null, 2) + '\n', 'utf8');
+          installed = true; setTray(); watch(); msg('ติดตั้งแล้ว เปิด session ใหม่ของ Claude Code เพื่อเริ่มใช้');
+          say('idle', 'เชื่อมแล้ว! เปิด Claude Code session ใหม่ได้เลย'); hideAt = clock + 8;
+        } catch (e) { msg(/^SyntaxError|JSON/.test(String(e)) ? 'อ่าน settings.json ไม่ได้ (รูปแบบ JSON ไม่ถูกต้อง) จึงไม่ได้แก้ไฟล์ คัดลอก hooks ด้านบนไปใส่เองได้' : 'ติดตั้งไม่สำเร็จ: ' + e.message); } });
+      if (installed) btn('ถอนการติดตั้ง', async () => {
+        try { const cur = await readSettings(); await D.fs.writeFile(SETTINGS, JSON.stringify(withoutHooks(cur.cfg), null, 2) + '\n', 'utf8');
+          await D.shell.trashItem(SCRIPT).catch(() => {}); installed = false; setTray(); msg('ถอนแล้ว ย้ายสคริปต์ไปถังขยะ และเอา hooks ของวาฬออกจาก settings.json');
+        } catch (e) { msg('ถอนไม่สำเร็จ: ' + e.message); } }, true);
+      btn('คัดลอก hooks', () => navigator.clipboard.writeText($('#pSnippet').textContent).then(() => msg('คัดลอกแล้ว'), () => msg('คัดลอกไม่ได้')), true);
+    } catch (e) { msg(e.message.startsWith('EPERM') ? 'ต้องอนุญาต "full-access" ก่อน วาฬจึงจะอ่านและเขียนไฟล์ตั้งค่าได้' : 'ทำต่อไม่ได้: ' + e.message);
+      btn('อนุญาต', async () => { perms = await D.permissions.request(['full-access']).catch(() => perms); openPanel(); }); }
+  }
+  async function closePanel() { panel.classList.remove('open'); panelOpen = false;
+    if (overlay) await D.window.place({pin:'bottom_right', width:340, height:300}).catch(() => {}); }
+
+  // first run: ask for the window style, then for Claude Code
+  if (!overlay) { say('setup', 'ให้วาฬลอยอยู่บนหน้าจอ', 'อนุญาตหน้าต่างลอย การแจ้งเตือน และไอคอนในถาดระบบ', [['อนุญาต', async () => {
+    perms = await D.permissions.request(['overlay', 'notifications', 'menu-bar']).catch(() => perms);
+    if (perms.overlay === 'granted') D.window.setOptions({frame:false, transparent:true, alwaysOnTop:true, resizable:false, hasShadow:false, dragHeight:0, width:340, height:300}).catch(() => {});
+    else say('setup', 'ใช้แบบหน้าต่างปกติไปก่อน', 'เปิดสิทธิ์ภายหลังได้จาก Permissions ของแอป'); }]]); return; }
+  if (can('full-access')) { try { installed = isInstalled((await readSettings()).cfg); } catch (e) {} }
+  if (installed) { watch(); say('idle', 'พร้อมแล้ว รอ Claude เริ่มงาน'); hideAt = clock + 6; }
+  else say('setup', 'สวัสดี! ฉันจะบอกว่า Claude ทำอะไรอยู่', 'เชื่อมกับ Claude Code บนเครื่องนี้ก่อนนะ', [['เชื่อมต่อ', openPanel], ['ดูตัวอย่าง', () => demo(false), true]]);
+}
+
+// ---------- outside the app: preview and install ----------
+async function webMode(D) {
+  document.body.classList.add('sea');
+  const stage = $('#stage'); $('#corner').prepend(stage); stage.style.inset = '0';
+  const cta = $('#cta'), state0 = await D?.install?.state().catch(() => 'unavailable');
+  const offer = st => { cta.textContent = '';
+    const open = st === 'installed' && D.install.open;
+    if (open || st === 'available') { const b = document.createElement('button'); b.textContent = open ? 'เปิดแอป' : 'ติดตั้งเป็นแอป'; cta.append(b);
+      b.onclick = () => D.install[open ? 'open' : 'request']().then(r => { if (r !== 'opened' && r !== 'cancelled') offer(r); }, () => {}); }
+    else { const p = document.createElement('div'); p.className = 'note'; p.textContent = 'ติดตั้งได้จากแอป Claude บนเดสก์ท็อป: เปิดหน้านี้ในแอป แล้วเลือก Install as app จากเมนูของ artifact'; cta.append(p); } };
+  offer(state0 || 'unavailable');
+  demo(true);
+}
+
+resize(); requestAnimationFrame(frame);
+(async () => {
+  const D = window.claude ? await claude.use('desktop').catch(() => null) : null;
+  if (D?.window) petMode(D).catch(e => say('setup', 'มีบางอย่างผิดพลาด', e.message)); else webMode(D);
+})();
+}
+</script>
+</body>
+</html>
